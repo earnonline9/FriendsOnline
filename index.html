@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Friends Online</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563eb">
+<script>if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style type="text/tailwindcss">
+.btn{@apply rounded-lg px-4 py-2.5 font-semibold bg-teal-700 text-white active:opacity-70 disabled:opacity-40}
+.alt{@apply bg-slate-200 text-slate-800}
+.red{@apply bg-red-100 text-red-700}
+.wa{@apply bg-green-600 text-white}
+.field{@apply w-full rounded-lg border border-slate-300 bg-white p-3 mt-1}
+.card{@apply bg-white rounded-xl border border-slate-200 p-3 mb-2 break-words}
+</style>
+</head>
+<body class="bg-slate-100 text-slate-900">
+<div id="app" class="max-w-xl mx-auto pb-24"></div>
+<div id="modal" class="hidden fixed inset-0 z-20 bg-black/50 items-end sm:items-center justify-center"></div>
+<div id="spin" class="hidden fixed inset-0 z-30 items-center justify-center bg-white/50"><div class="h-12 w-12 animate-spin rounded-full border-4 border-teal-700 border-t-transparent"></div></div>
+<div id="banner" class="hidden fixed top-16 inset-x-3 z-40 max-w-xl mx-auto rounded-xl bg-slate-900 text-white p-3 shadow-lg" onclick="bellClick()"></div>
+<div id="drawer" class="hidden fixed inset-0 z-20 bg-black/50 justify-end" onclick="if(event.target===this)closeDrawer()"></div>
+<script>
+const db = supabase.createClient('https://lfjeygfabtnxrcwdfqmg.supabase.co', 'sb_publishable_STozpz-7lW6FQ7_-8NzQWw_mnpl80Xc');
+const L = {
+en:{dash:'Dashboard',clients:'Clients',stock:'Stock',cash:'Company Cash',collect:'Collect Bill',expense:'Add Expense',exp:'Expense',note:'Note',email:'Email',pass:'Password',login:'Log in',logout:'Logout',badLogin:'Login failed',recent:'Recent Transactions',search:'Search name or PPPoE username',all:'All',due:'Due',paid:'Paid',addClient:'+ Add Client',editClient:'Edit Client',name:'Name',user:'PPPoE Username',ppass:'PPPoE Password',bill:'Monthly Bill (৳)',day:'Billing Date (1-31)',edit:'Edit',del:'Delete',reset:'New Month Reset',askReset:'Add the monthly bill to the due balance of ALL clients? Do this only once per month.',askDel:'Delete this item?',askPaid:'This client is already Paid. Collect again?',addItem:'+ Add Item',item:'Item Name',qty:'Quantity',price:'Unit Price (৳)',total:'Total Value',by:'By',save:'Save',cancel:'Cancel',empty:'Nothing here yet',error:'Something went wrong',invalid:'Check the values and fill every field',changed:'Stock was changed by someone else. Reloaded.',partial:'Money was saved, but status was not updated. Do NOT collect again; ask the admin.',admin:'Admin',collector:'Collector',phone:'Phone Number',call:'Call',wa:'WhatsApp',dueAmt:'Due Amount (৳)',totalDue:'Total Due',collected:'Collected Amount (৳)',marketDue:'Total Market Due',advance:'Advance',bell:'Notifications',noNotif:'No notifications yet',notifOff:'Notifications are blocked in your browser or app settings',changed2:'Someone else just changed this client. Try again.',
+remind:(n,a)=>`Dear ${n}, your Friends Online internet bill due is ${a}. Please pay soon. Thank you.`,
+nCollect:(w,a,c)=>`${w} collected ${a} from ${c}`,nExpense:(w,a,n)=>`${w} added an expense of ${a}: ${n}`,nStock:(w,i,q)=>`${w} updated stock: ${i} (qty ${q})`},
+bn:{dash:'ড্যাশবোর্ড',clients:'গ্রাহক',stock:'স্টক',cash:'কোম্পানির টাকা',collect:'বিল আদায়',expense:'খরচ যোগ করুন',exp:'খরচ',note:'নোট',email:'ইমেইল',pass:'পাসওয়ার্ড',login:'লগইন',logout:'লগআউট',badLogin:'লগইন ব্যর্থ হয়েছে',recent:'সাম্প্রতিক লেনদেন',search:'নাম বা PPPoE ইউজারনেম খুঁজুন',all:'সব',due:'বকেয়া',paid:'পরিশোধিত',addClient:'+ গ্রাহক যোগ করুন',editClient:'গ্রাহক সম্পাদনা',name:'নাম',user:'PPPoE ইউজারনেম',ppass:'PPPoE পাসওয়ার্ড',bill:'মাসিক বিল (৳)',day:'বিলের তারিখ (১-৩১)',edit:'সম্পাদনা',del:'মুছুন',reset:'নতুন মাস রিসেট',askReset:'সব গ্রাহকের বকেয়ায় মাসিক বিল যোগ হবে। মাসে মাত্র একবার করুন। নিশ্চিত?',askDel:'এটি মুছে ফেলবেন?',askPaid:'এই গ্রাহক ইতিমধ্যে পরিশোধ করেছেন। আবার আদায় করবেন?',addItem:'+ পণ্য যোগ করুন',item:'পণ্যের নাম',qty:'পরিমাণ',price:'একক দাম (৳)',total:'মোট মূল্য',by:'করেছেন',save:'সংরক্ষণ',cancel:'বাতিল',empty:'এখনো কিছু নেই',error:'কিছু সমস্যা হয়েছে',invalid:'সব ঘর সঠিকভাবে পূরণ করুন',changed:'অন্য কেউ স্টক পরিবর্তন করেছেন। আবার লোড হয়েছে।',partial:'টাকা সংরক্ষণ হয়েছে, কিন্তু স্ট্যাটাস বদলায়নি। আবার আদায় করবেন না; অ্যাডমিনকে জানান।',admin:'অ্যাডমিন',collector:'আদায়কারী',phone:'মোবাইল নম্বর',call:'কল',wa:'হোয়াটসঅ্যাপ',dueAmt:'বকেয়ার পরিমাণ (৳)',totalDue:'মোট বকেয়া',collected:'আদায়কৃত টাকা (৳)',marketDue:'বাজারে মোট বকেয়া',advance:'অগ্রিম',bell:'নোটিফিকেশন',noNotif:'এখনো কোনো নোটিফিকেশন নেই',notifOff:'ব্রাউজার বা অ্যাপের সেটিংসে নোটিফিকেশন বন্ধ করা আছে',changed2:'অন্য কেউ এই গ্রাহকের তথ্য বদলেছেন। আবার চেষ্টা করুন।',
+remind:(n,a)=>`প্রিয় ${n}, আপনার Friends Online ইন্টারনেট বিল বকেয়া ${a}। অনুগ্রহ করে দ্রুত পরিশোধ করুন। ধন্যবাদ।`,
+nCollect:(w,a,c)=>`${w} ${c} থেকে ${a} আদায় করেছেন`,nExpense:(w,a,n)=>`${w} ${a} খরচ যোগ করেছেন: ${n}`,nStock:(w,i,q)=>`${w} স্টক আপডেট করেছেন: ${i} (পরিমাণ ${q})`}};
+let lang='en'; try{lang=localStorage.getItem('lang')||'en'}catch(e){}
+let me=null, tab='dash', filter='all', query='', tx=[], clients=[], stock=[], notifs=[], unread=0, ch=null, actx=null, rt=null;
+const $=id=>document.getElementById(id), t=k=>L[lang][k];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=n=>(n<0?'-':'')+'৳ '+Math.abs(Number(n)).toLocaleString('en-IN',{maximumFractionDigits:2});
+const busy=on=>{$('spin').classList.toggle('hidden',!on);$('spin').classList.toggle('flex',on)};
+const fail=e=>alert(t('error')+': '+e.message);
+const check=r=>{if(r.error)throw r.error;return r.data};
+
+// Reads every row in pages, so the cash total stays correct past 1,000 rows
+async function all(table,order,asc){
+  let rows=[];
+  for(let from=0;;from+=500){
+    const d=check(await db.from(table).select('*').order(order,{ascending:asc}).order('id').range(from,from+499));
+    rows=rows.concat(d);
+    if(d.length<500)return rows;
+  }
+}
+async function load(){
+  busy(true);
+  try{[tx,clients,stock]=await Promise.all([all('transactions','created_at',false),all('clients','name',true),all('stock','item_name',true)]);}
+  catch(e){fail(e)}
+  busy(false);render();
+}
+async function run(job){
+  busy(true);
+  try{await job();closeModal();await load();return true}
+  catch(e){busy(false);fail(e);return false}
+}
+
+async function start(){
+  busy(true);
+  try{
+    const {data:{session}}=await db.auth.getSession();
+    if(!session){me=null;busy(false);return render()}
+    const p=check(await db.from('profiles').select('*').eq('id',session.user.id).single());
+    me={name:p.full_name||session.user.email,role:p.role};subscribe();
+    await load();
+  }catch(e){busy(false);fail(e);me=null;render()}
+}
+
+const langBtn=()=>`<button class="btn alt text-sm" onclick="toggleLang()">${lang==='en'?'EN | <span class="opacity-50">বাংলা</span>':'<span class="opacity-50">EN</span> | বাংলা'}</button>`;
+function toggleLang(){
+  lang=lang==='en'?'bn':'en';try{localStorage.setItem('lang',lang)}catch(e){}
+  const email=$('email')?.value, pw=$('pw')?.value;
+  render();
+  if($('email')){$('email').value=email||'';$('pw').value=pw||''}
+}
+
+function render(){
+  document.documentElement.lang=lang;
+  if(!me){
+    $('app').innerHTML=`<div class="p-6 pt-16"><div class="text-right">${langBtn()}</div>
+    <h1 class="text-3xl font-bold text-teal-800 my-6">Friends Online</h1>
+    <form onsubmit="login(event)" class="space-y-3">
+    <input id="email" type="email" required class="field" placeholder="${t('email')}">
+    <input id="pw" type="password" required class="field" placeholder="${t('pass')}">
+    <p id="err" class="text-red-700"></p><button class="btn w-full">${t('login')}</button></form></div>`;
+    return;
+  }
+  $('app').innerHTML=`<header class="sticky top-0 z-10 bg-teal-900 text-white p-3 flex justify-between items-center gap-2">
+  <div class="min-w-0"><h1 class="font-bold text-lg">Friends Online</h1><div class="text-sm truncate">${esc(me.name)} <span class="bg-amber-300 text-slate-900 rounded px-1.5 text-xs">${esc(t(me.role)||me.role)}</span></div></div>
+  <div class="flex gap-1 shrink-0"><button class="btn alt text-sm relative" onclick="bellClick()">🔔<span id="badge" class="${unread?'':'hidden '}absolute -top-1 -right-1 rounded-full bg-red-600 px-1.5 text-xs text-white">${unread}</span></button>${langBtn()}<button class="btn red text-sm" onclick="logout()">${t('logout')}</button></div></header>
+  <main class="p-3">${tab==='dash'?dash():tab==='clients'?clientView():stockView()}</main>
+  <nav class="fixed bottom-0 inset-x-0 z-10 grid grid-cols-3 bg-white border-t pb-[env(safe-area-inset-bottom)]">${['dash','clients','stock'].map(k=>`<button class="py-4 font-semibold ${tab===k?'text-teal-800 border-t-4 border-teal-700':'text-slate-500'}" onclick="tab='${k}';load()">${t(k)}</button>`).join('')}</nav>`;
+  if(tab==='clients')list();
+}
+const none=()=>`<p class="text-center text-slate-500 py-8">${t('empty')}</p>`;
+
+function dash(){
+  const marketDue=clients.reduce((s,c)=>s+Math.max(0,+c.due_amount||0),0);
+  const cash=tx.reduce((s,x)=>s+(x.type==='collection'?1:-1)*Math.round(x.amount*100),0)/100;
+  return `<section class="rounded-2xl bg-teal-800 text-white p-5 mb-3"><div>${t('cash')}</div><div class="text-4xl font-bold mt-1 break-words">${money(cash)}</div></section>
+  <section class="rounded-2xl bg-red-700 text-white p-4 mb-3"><div>${t('marketDue')}</div><div class="text-2xl font-bold break-words">${money(marketDue)}</div></section>
+  <button class="btn w-full mb-4" onclick="expense()">${t('expense')}</button><h2 class="font-bold mb-2">${t('recent')}</h2>
+  ${tx.slice(0,100).map(x=>{const c=x.type==='collection';return `<div class="card"><div class="flex justify-between gap-2 font-semibold"><span>${c?esc(x.client_name):t('exp')}</span><span class="shrink-0 ${c?'text-green-700':'text-red-700'}">${c?'+':'-'} ${money(x.amount)}</span></div>
+  <div class="text-sm">${esc(x.note)}</div><div class="text-xs text-slate-500">${esc(x.collected_by)}, ${new Date(x.created_at).toLocaleString(lang==='bn'?'bn-BD':'en-GB')}</div></div>`}).join('')||none()}`;
+}
+
+function clientView(){
+  return `<div class="flex gap-2"><button class="btn flex-1" onclick="clientForm()">${t('addClient')}</button>${me.role==='admin'?`<button class="btn red" onclick="resetMonth()">${t('reset')}</button>`:''}</div>
+  <input class="field my-2" placeholder="${t('search')}" value="${esc(query)}" oninput="query=this.value;list()">
+  <div class="flex gap-2 mb-3">${['all','due','paid'].map(f=>`<button class="btn rounded-full ${filter===f?'':'alt'}" onclick="filter='${f}';render()">${t(f)}</button>`).join('')}</div><div id="list"></div>`;
+}
+const waNum=p=>{let d=String(p).replace(/\D/g,'');if(d.startsWith('0'))d='88'+d;else if(!d.startsWith('880'))d='880'+d;return d};
+function list(){
+  const q=query.trim().toLowerCase();
+  const rows=clients.filter(c=>(filter==='all'||c.status===filter)&&(c.name+'\n'+c.pppoe_username+'\n'+(c.phone||'')).toLowerCase().includes(q));
+  $('list').innerHTML=rows.map(c=>{
+    const due=+c.due_amount||0;
+    const dueTxt=due>0?`<b class="text-red-700">${t('totalDue')}: ${money(due)}</b>`:due<0?`<b class="text-green-700">${t('advance')}: ${money(-due)}</b>`:`<b class="text-green-700">${t('totalDue')}: ${money(0)}</b>`;
+    const ph=c.phone?`<div class="flex gap-2 mt-2"><a class="btn alt flex-1 text-center" href="tel:${esc(c.phone.replace(/\s/g,''))}">📞 ${t('call')}</a><a class="btn wa flex-1 text-center" target="_blank" rel="noopener" href="https://wa.me/${waNum(c.phone)}?text=${encodeURIComponent(t('remind')(c.name,money(Math.max(due,0))))}">💬 ${t('wa')}</a></div>`:'';
+    return `<div class="card"><div class="flex justify-between gap-2"><b>${esc(c.name)}</b><span class="text-xs rounded px-2 py-1 h-fit ${c.status==='paid'?'bg-green-100 text-green-800':'bg-red-100 text-red-700'}">${t(c.status)}</span></div>
+  <div class="text-sm text-slate-600">${t('phone')}: ${esc(c.phone||'-')}<br>${t('user')}: ${esc(c.pppoe_username)}<br>${t('ppass')}: ${esc(c.pppoe_password)}<br>${t('bill')}: ${money(c.monthly_bill)}<br>${t('day')}: ${c.billing_date}</div><div class="mt-1">${dueTxt}</div>${ph}
+  <div class="flex gap-2 mt-2"><button class="btn flex-1" onclick="collect('${c.id}')">${t('collect')}</button><button class="btn alt" onclick="clientForm('${c.id}')">${t('edit')}</button><button class="btn red" onclick="remove('clients','${c.id}')">${t('del')}</button></div></div>`}).join('')||none();
+}
+
+function stockView(){
+  const sum=stock.reduce((s,i)=>s+i.quantity*i.unit_price,0);
+  return `<button class="btn w-full mb-2" onclick="itemForm()">${t('addItem')}</button><p class="font-bold mb-2">${t('total')}: ${money(sum)}</p>
+  ${stock.map(i=>`<div class="card"><div class="flex justify-between items-center gap-2"><b>${esc(i.item_name)}</b><div class="flex items-center gap-3 shrink-0"><button class="btn alt text-xl" onclick="adjust('${i.id}',-1)" ${i.quantity<1?'disabled':''}>−</button><b>${i.quantity}</b><button class="btn text-xl" onclick="adjust('${i.id}',1)">+</button></div></div>
+  <div class="text-sm text-slate-600">${t('price')}: ${money(i.unit_price)}<br>${t('total')}: ${money(i.quantity*i.unit_price)}<br>${t('by')}: ${esc(i.updated_by)}</div>
+  <button class="text-sm text-red-700 mt-1" onclick="remove('stock','${i.id}')">${t('del')}</button></div>`).join('')||none()}`;
+}
+
+// Modal form: fields are [key, label, type, value, extra attributes]
+function form(title,fields,save,info=''){
+  $('modal').innerHTML=`<form class="bg-slate-50 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4 space-y-3"><h2 class="font-bold text-lg">${esc(title)}</h2>${info}
+  ${fields.map(([k,label,type,val,extra=''])=>`<label class="block text-sm">${label}<input class="field" name="${k}" type="${type}" value="${esc(val)}" placeholder="${label}" ${extra.includes('data-opt')?'':'required'} ${extra}></label>`).join('')}
+  <div class="flex gap-2"><button type="button" class="btn alt flex-1" onclick="closeModal()">${t('cancel')}</button><button class="btn flex-1">${t('save')}</button></div></form>`;
+  $('modal').classList.replace('hidden','flex');
+  $('modal').firstElementChild.onsubmit=async e=>{
+    e.preventDefault();
+    const v=Object.fromEntries([...new FormData(e.target)].map(([k,x])=>[k,x.trim()]));
+    const opt=fields.filter(f=>(f[4]||'').includes('data-opt')).map(f=>f[0]);
+    if(Object.entries(v).some(([k,x])=>x===''&&!opt.includes(k)))return alert(t('invalid'));
+    const b=e.submitter||e.target.querySelector('button:not([type])');
+    if(b.disabled)return;
+    b.disabled=true;
+    if(!await run(()=>save(v)))b.disabled=false;
+  };
+}
+function closeModal(){$('modal').classList.replace('flex','hidden');$('modal').innerHTML=''}
+const amountAttr='min="0.01" step="0.01"';
+
+function expense(){
+  form(t('expense'),[['amount','৳','number','',amountAttr],['note',t('note'),'text','']],async v=>
+    check(await db.from('transactions').insert({type:'expense',amount:+v.amount,note:v.note,collected_by:me.name})));
+}
+function collect(id){
+  const c=clients.find(x=>x.id===id), due=+c.due_amount||0;
+  if(c.status==='paid'&&due<=0&&!confirm(t('askPaid')))return;
+  const info=`<div class="rounded-lg bg-white border p-3"><div class="text-sm">${t('totalDue')}</div><div class="text-2xl font-bold ${due>0?'text-red-700':'text-green-700'}">${money(due)}</div></div>`;
+  form(t('collect')+': '+c.name,[['amount',t('collected'),'number',due>0?due:c.monthly_bill,amountAttr],['note',t('note'),'text','']],async v=>{
+    const amt=Math.round(+v.amount*100)/100;
+    const f=check(await db.from('clients').select('due_amount').eq('id',id).single());
+    const old=+f.due_amount||0, left=Math.round((old-amt)*100)/100;
+    // Only succeeds if nobody else changed this client's due meanwhile
+    const d=check(await db.from('clients').update({due_amount:left,status:left<=0?'paid':'due'}).eq('id',id).eq('due_amount',f.due_amount).select());
+    if(!d.length)throw new Error(t('changed2'));
+    const r=await db.from('transactions').insert({type:'collection',amount:amt,client_id:id,client_name:c.name,note:v.note,collected_by:me.name});
+    if(r.error){await db.from('clients').update({due_amount:old,status:old<=0?'paid':'due'}).eq('id',id);throw r.error}
+  },info);
+}
+function clientForm(id){
+  const c=clients.find(x=>x.id===id)||{};
+  form(id?t('editClient'):t('addClient'),[['name',t('name'),'text',c.name],['phone',t('phone'),'tel',c.phone||'','data-opt inputmode="tel" pattern="[0-9+ ]{6,16}"'],['pppoe_username',t('user'),'text',c.pppoe_username],['pppoe_password',t('ppass'),'text',c.pppoe_password],['monthly_bill',t('bill'),'number',c.monthly_bill,'min="0" step="0.01"'],['due_amount',t('dueAmt'),'number',c.due_amount??0,'step="0.01"'],['billing_date',t('day'),'number',c.billing_date||1,'min="1" max="31" step="1"']],async v=>{
+    v.phone=v.phone||null;
+    v.status=+v.due_amount>0?'due':'paid';
+    check(await (id?db.from('clients').update(v).eq('id',id):db.from('clients').insert(v)));
+  });
+}
+function itemForm(){
+  form(t('addItem'),[['item_name',t('item'),'text',''],['quantity',t('qty'),'number',0,'min="0" step="1"'],['unit_price',t('price'),'number','','min="0" step="0.01"']],async v=>
+    check(await db.from('stock').insert({...v,updated_by:me.name})));
+}
+async function adjust(id,step){
+  const i=stock.find(x=>x.id===id);
+  await run(async()=>{
+    // Only updates if nobody else changed the quantity meanwhile
+    const d=check(await db.from('stock').update({quantity:i.quantity+step,updated_by:me.name,updated_at:new Date().toISOString()}).eq('id',id).eq('quantity',i.quantity).select());
+    if(!d.length)alert(t('changed'));
+  });
+}
+function remove(table,id){
+  if(confirm(t('askDel')))run(async()=>check(await db.from(table).delete().eq('id',id)));
+}
+function resetMonth(){
+  if(me.role==='admin'&&confirm(t('askReset')))run(async()=>check(await db.rpc('new_month_reset')));
+}
+async function login(e){
+  e.preventDefault();busy(true);
+  const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('pw').value});
+  if(error){busy(false);$('err').textContent=t('badLogin')+': '+error.message;return}
+  await start();
+}
+async function logout(){
+  await db.auth.signOut();
+  if(ch){db.removeChannel(ch);ch=null}notifs=[];unread=0;me=null;tx=[];clients=[];stock=[];tab='dash';query='';filter='all';closeModal();render();
+}
+// ---- Live notifications ----
+document.addEventListener('pointerdown',()=>{try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)softRefresh()});
+const updateBadge=()=>{const b=$('badge');if(b){b.textContent=unread;b.classList.toggle('hidden',!unread)}};
+const ntext=n=>n.kind==='collection'?t('nCollect')(n.who,money(n.amount),n.name):n.kind==='expense'?t('nExpense')(n.who,money(n.amount),n.note):t('nStock')(n.who,n.item,n.qty);
+function chime(){try{if(!actx)return;const t0=actx.currentTime;[880,1175].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain(),s=t0+i*.18;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.15,s+.02);g.gain.exponentialRampToValueAtTime(.001,s+.6);o.connect(g);g.connect(actx.destination);o.start(s);o.stop(s+.65)})}catch(e){}}
+async function osNotify(body){
+  try{
+    if(!('Notification' in window)||Notification.permission!=='granted')return;
+    const reg=navigator.serviceWorker&&await navigator.serviceWorker.ready;
+    if(reg)reg.showNotification('Friends Online',{body,icon:'icon-192.png',badge:'icon-192.png',tag:'fo-'+Date.now()});
+    else new Notification('Friends Online',{body,icon:'icon-192.png'});
+  }catch(e){}
+}
+function notify(kind,r){
+  const n=kind==='stock'?{kind,who:r.updated_by||'?',item:r.item_name,qty:r.quantity,ts:Date.now()}:{kind:r.type,who:r.collected_by,amount:r.amount,name:r.client_name,note:r.note,ts:Date.now()};
+  notifs.unshift(n);notifs.length=Math.min(notifs.length,50);unread++;updateBadge();chime();
+  const b=$('banner');b.textContent='🔔 '+ntext(n);b.classList.remove('hidden');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.add('hidden'),5000);
+  osNotify(ntext(n));softRefresh();
+}
+function softRefresh(){
+  clearTimeout(rt);
+  rt=setTimeout(async()=>{
+    try{[tx,clients,stock]=await Promise.all([all('transactions','created_at',false),all('clients','name',true),all('stock','item_name',true)])}catch(e){return}
+    if(!me)return;
+    if(tab==='clients')list();
+    else if(!document.activeElement||document.activeElement.tagName!=='INPUT')render();
+  },600);
+}
+function subscribe(){
+  if(ch)return;
+  ch=db.channel('friends-online')
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'transactions'},p=>notify('tx',p.new))
+    .on('postgres_changes',{event:'*',schema:'public',table:'stock'},p=>{if(p.eventType!=='DELETE')notify('stock',p.new);else softRefresh()})
+    .on('postgres_changes',{event:'*',schema:'public',table:'clients'},()=>softRefresh())
+    .subscribe();
+}
+async function bellClick(){
+  try{if('Notification' in window&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}
+  openDrawer();
+}
+function openDrawer(){
+  unread=0;updateBadge();
+  const denied='Notification' in window&&Notification.permission==='denied';
+  $('drawer').innerHTML=`<div class="bg-slate-50 w-full max-w-sm h-full overflow-y-auto p-3"><div class="flex justify-between items-center mb-3"><h2 class="font-bold text-lg">🔔 ${t('bell')}</h2><button class="btn alt" onclick="closeDrawer()">✕</button></div>${denied?`<p class="text-sm text-red-700 mb-2">${t('notifOff')}</p>`:''}
+  ${notifs.map(n=>`<div class="card cursor-pointer" onclick="go('${n.kind==='stock'?'stock':'dash'}')"><div>${esc(ntext(n))}</div><div class="text-xs text-slate-500">${new Date(n.ts).toLocaleTimeString(lang==='bn'?'bn-BD':'en-GB')}</div></div>`).join('')||`<p class="text-center text-slate-500 py-8">${t('noNotif')}</p>`}</div>`;
+  $('banner').classList.add('hidden');
+  $('drawer').classList.replace('hidden','flex');
+}
+function closeDrawer(){$('drawer').classList.replace('flex','hidden')}
+function go(k){closeDrawer();tab=k;load()}
+start();
+</script>
+</body>
+</html>
